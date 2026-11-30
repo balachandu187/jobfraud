@@ -97,7 +97,7 @@ class ScanRequest(BaseModel):
     instructions: Optional[str] = ""
     skills: Optional[str] = ""
     job_description: str = Field(..., min_length=1, description="Full job advertisement text")
-    ollama_model: Optional[str] = "llama3.2:latest"
+    ollama_model: Optional[str] = None
     include_ai_explanation: Optional[bool] = False
 
 class OllamaExplainRequest(BaseModel):
@@ -106,7 +106,7 @@ class OllamaExplainRequest(BaseModel):
     risk_score: int
     risk_level: str
     warnings: List[Dict[str, Any]] = []
-    model_name: Optional[str] = "llama3.2:latest"
+    model_name: Optional[str] = None
 
 
 # ---------------------------------------------------------

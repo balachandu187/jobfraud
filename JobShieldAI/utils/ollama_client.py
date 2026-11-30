@@ -6,13 +6,16 @@ Provides seamless fallback if Ollama is not installed or unreachable.
 """
 
 import requests
-from typing import Dict, Any, List
+import os
+from typing import Dict, Any, List, Optional
 
 class OllamaClient:
-    def __init__(self, base_url: str = "http://localhost:11434", model_name: str = "llama3.2:latest"):
-        self.base_url = base_url
-        self.model_name = model_name
-        self.timeout = 5.0  # short timeout to prevent UI lag on local machines
+    def __init__(self, base_url: Optional[str] = None, model_name: Optional[str] = None):
+        self.base_url = (
+            base_url or os.getenv("OLLAMA_BASE_URL") or "http://localhost:11434"
+        ).rstrip("/")
+        self.model_name = model_name or os.getenv("OLLAMA_MODEL") or "llama3.2:latest"
+        self.timeout = 60.0
 
     def is_available(self) -> bool:
         """Checks if the local Ollama service is reachable."""
@@ -48,7 +51,7 @@ class OllamaClient:
         if not self.is_available():
             return {
                 "available": False,
-                "text": "Ollama is not running locally. Showing standard rule-based explanations.",
+                "text": "Ollama is unavailable. Showing standard rule-based explanations.",
                 "source": "Predefined Template"
             }
 
@@ -71,6 +74,7 @@ class OllamaClient:
                 "model": self.model_name,
                 "prompt": prompt,
                 "stream": False,
+                "think": False,
                 "options": {
                     "temperature": 0.2,
                     "num_predict": 150

@@ -5,11 +5,13 @@ Tests ML inference, rule-based heuristics, risk blending, and SQLite persistence
 
 import os
 import pytest
+from unittest.mock import patch
 from fastapi import HTTPException
 from pydantic import ValidationError
-from api import GoogleAuthRequest, google_authenticate
+from api import GoogleAuthRequest, OllamaExplainRequest, ScanRequest, google_authenticate
 from model.predictor import JobPredictor
 from utils.detector import ScamDetector
+from utils.ollama_client import OllamaClient
 from utils.risk_analyzer import RiskAnalyzer
 from database.db_manager import DatabaseManager
 
@@ -117,4 +119,28 @@ def test_google_auth_fails_when_client_id_is_missing(monkeypatch):
         google_authenticate(GoogleAuthRequest(id_token="unverified-token"))
 
     assert error.value.status_code == 503
+
+def test_ollama_client_uses_environment_configuration(monkeypatch):
+    monkeypatch.setenv("OLLAMA_BASE_URL", "https://ollama.internal:11434/")
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen2.5:7b")
+    client = OllamaClient()
+
+    assert client.base_url == "https://ollama.internal:11434"
+    assert client.model_name == "qwen2.5:7b"
+
+    with patch("utils.ollama_client.requests.get") as get:
+        get.return_value.status_code = 200
+        assert client.is_available()
+
+    get.assert_called_once_with(
+        "https://ollama.internal:11434/api/tags",
+        timeout=1.5
+    )
+
+def test_ollama_api_requests_use_configured_model_when_not_specified():
+    scan_request = ScanRequest(job_description="A test job posting")
+    explain_request = OllamaExplainRequest(risk_score=10, risk_level="Low Risk")
+
+    assert scan_request.ollama_model is None
+    assert explain_request.model_name is None
 

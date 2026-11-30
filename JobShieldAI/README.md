@@ -113,12 +113,32 @@ not guaranteed to persist across restarts or redeployments.
 
 To use local natural language explanations via Ollama:
 1. Download Ollama for Windows from [ollama.com](https://ollama.com).
-2. Open a separate terminal and run a lightweight model:
+2. Open PowerShell and download a model:
    ```powershell
-   ollama run llama3.2:latest
+   ollama pull llama3.2:latest
    ```
-   *(Or `ollama run gemma:2b` for an ultra-lightweight 2 GB footprint)*
-3. When Ollama is running, JobShield AI detects it automatically on `http://localhost:11434` and unlocks the **Local AI Synthesis** tab on the Scan Results page.
+   *(You can also use `gemma:2b` on lower-memory machines.)*
+   Make sure the Ollama desktop app is running; if you use the CLI without the
+   desktop app, start its service with `ollama serve`.
+3. Set the optional Ollama configuration before launching JobShield:
+   ```powershell
+   $env:OLLAMA_BASE_URL = "http://localhost:11434"
+   $env:OLLAMA_MODEL = "llama3.2:latest"
+   ```
+   These default to `http://localhost:11434` and `llama3.2:latest`, respectively.
+4. Start JobShield normally. Ollama must be reachable from the backend; the app
+   checks `/api/tags` and lists installed models in the scan controls. Enable
+   **Enrich with Local Ollama AI** in the React scanner or choose
+   **Generate Local AI Summary** in Streamlit.
+
+### Using Ollama with the Render deployment
+
+The Render backend cannot reach Ollama on your personal computer through
+`localhost`. To use Ollama from a deployed app, set `OLLAMA_BASE_URL` and
+`OLLAMA_MODEL` in the Render service's environment settings. The URL must point
+to an Ollama server reachable **from the Render backend**. Do not expose an
+unauthenticated Ollama server directly to the public internet. If no reachable
+server is configured, JobShield continues to use its deterministic explanations.
 
 ---
 

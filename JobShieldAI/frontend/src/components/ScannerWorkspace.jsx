@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { 
   Radar, 
   Sparkles, 
@@ -50,6 +50,12 @@ export default function ScannerWorkspace({
   const [aiLoading, setAiLoading] = useState(false);
   const [dynamicAiText, setDynamicAiText] = useState(null);
   const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    if (systemStatus?.active_ollama_model) {
+      setSelectedModel(systemStatus.active_ollama_model);
+    }
+  }, [systemStatus?.active_ollama_model]);
 
   // Demo Presets
   const presets = [
@@ -490,6 +496,14 @@ ${dynamicAiText || currentScan.ai_explanation?.text || 'Automated rule verificat
                   {systemStatus?.ollama_available ? 'Ollama Online' : 'Offline (Fallback)'}
                 </span>
               </div>
+
+              <p role="status" className="text-[11px] leading-relaxed text-slate-400">
+                {!systemStatus
+                  ? 'Checking Ollama connection...'
+                  : systemStatus.ollama_available
+                    ? 'Connected to Ollama. AI explanations are supplementary and do not affect the risk score.'
+                    : 'Ollama is unreachable at the backend configuration. Start the Ollama service there, then refresh status from the top bar. Scanning and risk scoring continue without it.'}
+              </p>
 
               {useOllama && (
                 <div className="pt-2 border-t border-white/[0.04] flex items-center justify-between gap-3">

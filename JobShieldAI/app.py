@@ -3,11 +3,15 @@ JobShield AI — AI-Powered Fake Job and Recruitment Scam Detection System
 Streamlit Main Application
 """
 
+import os
 import streamlit as st
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import json
+from dotenv import load_dotenv
+
+load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
 # Local modules
 from model.predictor import JobPredictor
