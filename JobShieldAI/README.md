@@ -133,12 +133,16 @@ To use local natural language explanations via Ollama:
 
 ### Using Ollama with the Render deployment
 
-The Render backend cannot reach Ollama on your personal computer through
-`localhost`. To use Ollama from a deployed app, set `OLLAMA_BASE_URL` and
-`OLLAMA_MODEL` in the Render service's environment settings. The URL must point
-to an Ollama server reachable **from the Render backend**. Do not expose an
-unauthenticated Ollama server directly to the public internet. If no reachable
-server is configured, JobShield continues to use its deterministic explanations.
+For hosted Ollama Cloud, set these environment variables in the Render service:
+
+- `OLLAMA_BASE_URL=https://ollama.com/v1`
+- `OLLAMA_MODEL` to a model available in your Ollama account
+- `OLLAMA_API_KEY` to an Ollama API key, stored as a Render secret
+
+For a local Ollama server, set `OLLAMA_BASE_URL=http://localhost:11434`;
+this only works when JobShield and Ollama run on the same machine. The Render
+backend cannot reach Ollama through `localhost`. If no reachable server or valid
+API key is configured, JobShield continues to use deterministic explanations.
 
 ---
 

@@ -11,3 +11,9 @@ services:
         sync: false
       - key: JOBSHIELD_SECRET_KEY
         generateValue: true
+      - key: OLLAMA_BASE_URL
+        sync: false
+      - key: OLLAMA_MODEL
+        sync: false
+      - key: OLLAMA_API_KEY
+        sync: false

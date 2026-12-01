@@ -263,7 +263,7 @@ export default function ScannerWorkspace({
       setDynamicAiText(data.text);
     } catch (err) {
       console.error('Ollama error:', err);
-      setDynamicAiText('Local Ollama engine unreachable on localhost:11434. Displaying rule-based checklist.');
+      setDynamicAiText('Ollama engine unreachable. Displaying the rule-based checklist.');
     } finally {
       setAiLoading(false);
     }

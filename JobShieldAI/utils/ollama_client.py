@@ -1,8 +1,7 @@
 """
-Ollama Client for JobShield AI
-Connects to local Ollama inference server (default: http://localhost:11434)
-to enrich scam analysis with natural language explanations.
-Provides seamless fallback if Ollama is not installed or unreachable.
+Ollama Client for JobShield AI.
+
+Supports local/native Ollama servers and hosted Ollama's OpenAI-compatible API.
 """
 
 import requests
@@ -15,20 +14,51 @@ class OllamaClient:
             base_url or os.getenv("OLLAMA_BASE_URL") or "http://localhost:11434"
         ).rstrip("/")
         self.model_name = model_name or os.getenv("OLLAMA_MODEL") or "llama3.2:latest"
+        self.api_key = os.getenv("OLLAMA_API_KEY", "").strip()
         self.timeout = 60.0
 
+    def _is_openai_compatible(self) -> bool:
+        return self.base_url.endswith("/v1") or "ollama.com" in self.base_url
+
+    def _auth_headers(self) -> Dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        return headers
+
     def is_available(self) -> bool:
-        """Checks if the local Ollama service is reachable."""
+        """Checks if the configured Ollama service is reachable."""
         try:
-            resp = requests.get(f"{self.base_url}/api/tags", timeout=1.5)
+            if self._is_openai_compatible():
+                url = f"{self.base_url}/models"
+                if self.base_url.endswith("/api"):
+                    url = f"{self.base_url}/tags"
+                headers = self._auth_headers()
+            else:
+                url = f"{self.base_url}/api/tags"
+                headers = {"Accept": "application/json"}
+            resp = requests.get(url, headers=headers, timeout=1.5)
             return resp.status_code == 200
         except Exception:
             return False
 
     def list_models(self) -> List[str]:
-        """Returns names of available local models."""
+        """Returns names of available Ollama models."""
         try:
-            resp = requests.get(f"{self.base_url}/api/tags", timeout=1.5)
+            if self._is_openai_compatible():
+                resp = requests.get(
+                    f"{self.base_url}/models",
+                    headers=self._auth_headers(),
+                    timeout=1.5,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    return [model["id"] for model in data.get("data", []) if model.get("id")]
+            resp = requests.get(
+                f"{self.base_url}/api/tags",
+                headers={"Accept": "application/json"},
+                timeout=1.5,
+            )
             if resp.status_code == 200:
                 data = resp.json()
                 return [m["name"] for m in data.get("models", [])]
@@ -70,25 +100,55 @@ class OllamaClient:
         )
 
         try:
-            payload = {
-                "model": self.model_name,
-                "prompt": prompt,
-                "stream": False,
-                "think": False,
-                "options": {
+            if self._is_openai_compatible():
+                payload = {
+                    "model": self.model_name,
+                    "messages": [{"role": "user", "content": prompt}],
+                    "stream": False,
                     "temperature": 0.2,
-                    "num_predict": 150
+                    "max_tokens": 150,
                 }
-            }
-            resp = requests.post(f"{self.base_url}/api/generate", json=payload, timeout=self.timeout)
-            if resp.status_code == 200:
-                result = resp.json().get("response", "").strip()
-                if result:
-                    return {
-                        "available": True,
-                        "text": result,
-                        "source": f"Ollama ({self.model_name})"
+                resp = requests.post(
+                    f"{self.base_url}/chat/completions",
+                    json=payload,
+                    headers=self._auth_headers(),
+                    timeout=self.timeout,
+                )
+                if resp.status_code == 200:
+                    choices = resp.json().get("choices", [])
+                    if choices:
+                        result = str(choices[0].get("message", {}).get("content", "")).strip()
+                        if result:
+                            return {
+                                "available": True,
+                                "text": result,
+                                "source": f"Ollama ({self.model_name})",
+                            }
+            else:
+                payload = {
+                    "model": self.model_name,
+                    "prompt": prompt,
+                    "stream": False,
+                    "think": False,
+                    "options": {
+                        "temperature": 0.2,
+                        "num_predict": 150
                     }
+                }
+                resp = requests.post(
+                    f"{self.base_url}/api/generate",
+                    json=payload,
+                    headers={"Content-Type": "application/json"},
+                    timeout=self.timeout,
+                )
+                if resp.status_code == 200:
+                    result = resp.json().get("response", "").strip()
+                    if result:
+                        return {
+                            "available": True,
+                            "text": result,
+                            "source": f"Ollama ({self.model_name})"
+                        }
         except Exception as e:
             # Graceful fallback on network timeout or model failure
             pass

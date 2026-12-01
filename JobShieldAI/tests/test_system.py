@@ -134,8 +134,42 @@ def test_ollama_client_uses_environment_configuration(monkeypatch):
 
     get.assert_called_once_with(
         "https://ollama.internal:11434/api/tags",
+        headers={"Accept": "application/json"},
         timeout=1.5
     )
+
+def test_ollama_hosted_openai_compatible_configuration(monkeypatch):
+    monkeypatch.setenv("OLLAMA_BASE_URL", "https://ollama.com/v1")
+    monkeypatch.setenv("OLLAMA_MODEL", "llama3.2:latest")
+    monkeypatch.setenv("OLLAMA_API_KEY", "test-secret")
+
+    client = OllamaClient()
+
+    assert client.base_url == "https://ollama.com/v1"
+    assert client.model_name == "llama3.2:latest"
+
+    with patch("utils.ollama_client.requests.get") as get, patch(
+        "utils.ollama_client.requests.post"
+    ) as post:
+        get.return_value.status_code = 200
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {
+            "choices": [{"message": {"content": "Review the job posting carefully."}}]
+        }
+        result = client.generate_explanation(
+            job_title="Engineer",
+            company="Example",
+            risk_score=20,
+            risk_level="Low Risk",
+            warnings=[],
+        )
+
+    assert result["available"] is True
+    assert "Review" in result["text"]
+    post.assert_called_once()
+    call = post.call_args
+    assert call.args[0] == "https://ollama.com/v1/chat/completions"
+    assert call.kwargs["headers"]["Authorization"] == "Bearer test-secret"
 
 def test_ollama_api_requests_use_configured_model_when_not_specified():
     scan_request = ScanRequest(job_description="A test job posting")
